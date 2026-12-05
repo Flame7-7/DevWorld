@@ -1,0 +1,19 @@
+name: DevWorld profile room
+description: Refresh and commit your animated DevWorld room in your GitHub profile repository
+inputs:
+  origin:
+    description: The public HTTPS origin of your DevWorld instance
+    required: true
+  user:
+    description: GitHub username to render (defaults to the profile repository owner)
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Update devworld-room.svg
+      shell: bash
+      env:
+        DEVWORLD_ORIGIN: ${{ inputs.origin }}
+        DEVWORLD_USER: ${{ inputs.user || github.repository_owner }}
+      run: node "$GITHUB_ACTION_PATH/update.mjs"

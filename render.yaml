@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: devworld
+    runtime: docker
+    plan: starter
+    numInstances: 1
+    healthCheckPath: /api/health
+    disk:
+      name: devworld-data
+      mountPath: /app/.data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "3001"
+      - key: DEVWORLD_DATA
+        value: /app/.data/world.sqlite
+      - key: TRUST_PROXY
+        value: "1"
