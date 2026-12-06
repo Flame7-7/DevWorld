@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { LocateFixed, Minus, Plus } from 'lucide-react';
 import { cityDistricts, cityProject, type CityRoom } from '../shared/city.ts';
 import { roomPath } from './useWorld.ts';
+import { ThemeToggle } from './preferences.tsx';
 
 type XY = { x: number; y: number };
 type View = XY & { zoom: number };
@@ -130,7 +131,7 @@ export function City() {
   }
 
   return <main className="city">
-    <header className="entrance-header"><a className="entrance-brand" href="/">DEV<span>WORLD</span></a><a className="commons-entry" href="/room/commons">The Commons</a></header>
+    <header className="entrance-header"><a className="entrance-brand" href="/">DEV<span>WORLD</span></a><div className="entrance-links"><a className="commons-entry" href="/room/commons">The Commons</a><ThemeToggle /></div></header>
     <div className="city-title"><div><h1>DevWorld City</h1><p>Explore the language districts and pick a building to visit.</p></div>
       <div className="city-tools"><button aria-label="Zoom out" onClick={() => magnify(.82)}><Minus size={17} /></button><button aria-label="Zoom in" onClick={() => magnify(1.22)}><Plus size={17} /></button><button aria-label="Reset map view" onClick={() => setCamera(null)}><LocateFixed size={17} /></button></div></div>
     <div className="city-view" ref={viewport} tabIndex={0} aria-label="City map" onKeyDown={move}

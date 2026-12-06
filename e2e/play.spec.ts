@@ -49,6 +49,8 @@ test('an imported studio can be shared and its avatar survives a reload', async 
   await expect(page.getByRole('status').getByText('Online')).toBeVisible();
   await page.getByRole('button', { name: /Edit avatar/ }).click();
   await page.getByLabel('Display name').fill('Ada');
+  await page.getByRole('radio', { name: 'Girl', exact: true }).check();
+  await expect(page.getByRole('radio', { name: 'Ponytail' })).toBeChecked();
   await page.getByRole('radio', { name: 'Mint' }).check();
   await page.getByRole('radio', { name: 'Cap' }).check();
   await page.getByRole('button', { name: 'Save avatar' }).click();
@@ -74,6 +76,7 @@ test('an imported studio can be shared and its avatar survives a reload', async 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Ada’s Studio', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: /Ada Edit avatar/ }).click();
+  await expect(page.getByRole('radio', { name: 'Girl', exact: true })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Mint' })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Cap' })).toBeChecked();
 });
@@ -87,8 +90,95 @@ test('mobile navigation and touch movement work without horizontal overflow', as
   await page.getByRole('button', { name: 'Open rooms' }).tap();
   await page.getByRole('button', { name: 'The Lab' }).tap();
   await expect(page.getByRole('heading', { name: 'The Lab', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Zoom in on room' }).tap();
+  await expect(page.getByRole('button', { name: 'Reset room zoom, currently 125%' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.close();
+});
+
+test('desktop sidebar collapse and light mode persist across room visits', async ({ page }) => {
+  await page.goto('/room/lab');
+  const sidebar = page.getByRole('complementary', { name: 'World navigation' });
+  const navigation = sidebar.getByRole('navigation');
+  const game = page.getByLabel('Game area');
+  await expect(navigation).toBeVisible();
+  const originalWidth = (await game.boundingBox())!.width;
+  await sidebar.getByRole('button', { name: 'Hide sidebar' }).click();
+  await expect(navigation).toBeHidden();
+  await expect.poll(async () => (await game.boundingBox())!.width).toBeGreaterThan(originalWidth);
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.reload();
+  const showSidebar = sidebar.getByRole('button', { name: 'Show sidebar' });
+  await expect(showSidebar).toHaveAttribute('aria-expanded', 'false');
+  const rail = (await sidebar.boundingBox())!;
+  const toggle = (await showSidebar.boundingBox())!;
+  expect(toggle.x + toggle.width).toBeLessThanOrEqual(rail.x + rail.width);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await showSidebar.click();
+  await expect(navigation).toBeVisible();
+  await page.getByRole('link', { name: 'City map', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'DevWorld City' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('room zoom scales artwork and hotspots together and gameplay works in fullscreen', async ({ page }) => {
+  await page.goto('/room/lab');
+  await expect(page.getByRole('status').getByText('Online')).toBeVisible();
+  const canvas = page.locator('.room-canvas');
+  const width = () => canvas.evaluate((element: HTMLCanvasElement) => element.offsetWidth);
+  const fitWidth = await width();
+  await page.getByRole('button', { name: 'Zoom in on room' }).click();
+  await expect(page.getByRole('button', { name: 'Reset room zoom, currently 125%' })).toBeVisible();
+  await expect.poll(width).toBeGreaterThan(fitWidth);
+  await page.getByRole('button', { name: 'Inspect rust in the room' }).click();
+  await expect(page.getByRole('dialog', { name: 'rust' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Reset room zoom, currently 125%' }).click();
+  await expect.poll(width).toBe(fitWidth);
+  await page.getByRole('button', { name: 'Enter room fullscreen' }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('aria-label'))).toBe('Room map');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByLabel('Position 6, 5')).toBeVisible();
+  await page.getByRole('button', { name: 'Exit room fullscreen' }).click();
+  await expect(page.getByRole('button', { name: 'Enter room fullscreen' })).toBeVisible();
+});
+
+test('the room can be dragged at normal scale and wheel zoom keeps the page in place', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/room/lab');
+  const viewport = page.locator('.room-viewport');
+  const artwork = page.locator('.room-canvas');
+  const bounds = (await viewport.boundingBox())!;
+  const x = bounds.x + bounds.width * .3;
+  const y = bounds.y + 70;
+  const fit = (await artwork.boundingBox())!;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 75, y + 26, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await artwork.boundingBox())!.x).toBeCloseTo(fit.x + 75, 0);
+  await expect.poll(async () => (await artwork.boundingBox())!.y).toBeCloseTo(fit.y + 26, 0);
+  const scrollY = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await artwork.boundingBox())!.width).toBeGreaterThan(fit.width);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(async () => (await artwork.boundingBox())!.width).toBeCloseTo(fit.width, 0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+  await page.getByRole('button', { name: /Reset room zoom,/ }).click();
+  await expect.poll(async () => (await artwork.boundingBox())!.x).toBeCloseTo(fit.x, 0);
+});
+
+test('room fullscreen falls back to an expanded viewport and exits with Escape', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
+  await page.goto('/room/lab');
+  await page.getByRole('button', { name: 'Enter room fullscreen' }).click();
+  await expect(page.getByRole('region', { name: 'Room map' })).toHaveClass(/game-expanded/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Enter room fullscreen' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Room map' })).not.toHaveClass(/game-expanded/);
 });
 
 test('visitors see a curated studio update live, can react, and can find rooms in search', async ({ browser, page }) => {

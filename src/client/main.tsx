@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, Compass, DoorOpen, Download, FlaskConical, Github, House, Link2, Menu, MessageSquare, Search, Send, SlidersHorizontal, Star, StickyNote, Trophy, UsersRound, Video, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, Compass, DoorOpen, Download, FlaskConical, Github, House, Link2, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen, Search, Send, SlidersHorizontal, Star, StickyNote, Trophy, UsersRound, Video, Volume2, VolumeX, X } from 'lucide-react';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/jetbrains-mono';
 import '@fontsource/press-start-2p/latin-400.css';
-import { hairstyles, outfitColors, outfits, projectTiles, skinColors, skins, type Avatar, type Emote, type Project, type Room, type RoomSummary, type Snapshot } from '../shared/world.ts';
+import { characters, hairstyles, outfitColors, outfits, projectTiles, skinColors, skins, type Avatar, type Emote, type Project, type Room, type RoomSummary, type Snapshot } from '../shared/world.ts';
 import { AvatarImage, Game, ProjectIcon, type Burst } from './Game.tsx';
 import { projectColors } from './art.ts';
 import { Modal } from './Modal.tsx';
@@ -17,6 +17,7 @@ import { useRoomSound } from './sound.ts';
 import { track } from './analytics.ts';
 import { RoomDirectory, StudioEditor } from './StudioPanels.tsx';
 import { roomPath, useWorld } from './useWorld.ts';
+import { readPreference, restoreTheme, savePreference, ThemeToggle } from './preferences.tsx';
 import './style.css';
 
 const pretty = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -40,13 +41,18 @@ function AvatarEditor({ avatar, save, connected, close }: { avatar: Avatar; save
     <form className="dialog-form" onSubmit={submit}>
       <div className="avatar-preview"><AvatarImage avatar={draft} large /><span>{draft.name || 'Guest'}</span></div>
       <label className="field-label">Display name<input maxLength={24} required value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
+      <fieldset><legend>Character</legend><div className="avatar-options">{characters.map(character => <label key={character} className={(draft.character ?? 'classic') === character ? 'chosen' : ''}>
+        <input type="radio" name="character" checked={(draft.character ?? 'classic') === character}
+          onChange={() => setDraft({ ...draft, character, hair: character === 'girl' && draft.hair === 'crop' ? 'ponytail' : draft.hair })} />
+        {pretty(character)}
+      </label>)}</div></fieldset>
       <fieldset><legend>Outfit</legend><div className="swatches">{outfits.map(outfit => <label key={outfit} title={pretty(outfit)} className="swatch" style={{ backgroundColor: outfitColors[outfit] }}>
         <input type="radio" name="outfit" aria-label={pretty(outfit)} checked={draft.outfit === outfit} onChange={() => setDraft({ ...draft, outfit })} />{draft.outfit === outfit && <Check size={16} />}
       </label>)}</div></fieldset>
       <fieldset><legend>Skin tone</legend><div className="swatches">{skins.map(skin => <label key={skin} title={pretty(skin)} className="swatch" style={{ backgroundColor: skinColors[skin] }}>
         <input type="radio" name="skin" aria-label={pretty(skin)} checked={draft.skin === skin} onChange={() => setDraft({ ...draft, skin })} />{draft.skin === skin && <Check size={16} />}
       </label>)}</div></fieldset>
-      <fieldset><legend>Hair</legend><div className="hair-options">{hairstyles.map(hair => <label key={hair} className={draft.hair === hair ? 'chosen' : ''}>
+      <fieldset><legend>Hair</legend><div className="avatar-options">{hairstyles.map(hair => <label key={hair} className={draft.hair === hair ? 'chosen' : ''}>
         <input type="radio" name="hair" checked={draft.hair === hair} onChange={() => setDraft({ ...draft, hair })} />{pretty(hair)}
       </label>)}</div></fieldset>
       {error && <p className="field-error" role="alert">{error}</p>}
@@ -183,6 +189,7 @@ function App({ initialRoom }: { initialRoom?: Room }) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [project, setProject] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(() => readPreference('devworld.sidebar') === 'hidden');
   const [visiting, setVisiting] = useState(false);
   const [recording, setRecording] = useState(0);
   const [burst, setBurst] = useState<(Burst & { roomId: string }) | null>(null);
@@ -199,6 +206,12 @@ function App({ initialRoom }: { initialRoom?: Room }) {
   const otherRooms = rooms.filter(item => item.id !== home?.id && item.theme === 'studio');
   const projectIndex = room.projects.findIndex(item => item.url === project);
   const close = () => setPanel(null);
+  const sidebarLabel = sidebarHidden ? 'Show sidebar' : 'Hide sidebar';
+
+  function toggleSidebar() {
+    setSidebarHidden(!sidebarHidden);
+    savePreference('devworld.sidebar', sidebarHidden ? 'open' : 'hidden');
+  }
 
   useEffect(() => {
     if (!me) return;
@@ -264,10 +277,15 @@ function App({ initialRoom }: { initialRoom?: Room }) {
       onClick={() => void visit(item.id)} disabled={!connected || visiting}><Icon size={17} /><span>{item.name}</span>{item.occupants > 0 && <small>{item.occupants}</small>}</button>;
   }
 
-  return <div className="app-shell">
+  return <div className={`app-shell${sidebarHidden ? ' sidebar-hidden' : ''}`}>
     <aside className={`sidebar ${menu ? 'sidebar-open' : ''}`} aria-label="World navigation" id="world-navigation">
-      <div className="brand"><a href="/" className="brand-home"><span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span><span>DEV<span>WORLD</span></span></a><button className="mobile-close icon-button" ref={closeRooms} aria-label="Close rooms" onClick={() => { setMenu(false); openRooms.current?.focus(); }}><X size={19} /></button></div>
-      <nav className="nav-scroll">
+      <div className="brand">
+        <a href="/" className="brand-home"><span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span><span>DEV<span>WORLD</span></span></a>
+        <button type="button" className="desktop-menu icon-button" aria-label={sidebarLabel} title={sidebarLabel}
+          aria-expanded={!sidebarHidden} aria-controls="world-navigation-links" onClick={toggleSidebar}>{sidebarHidden ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>
+        <button className="mobile-close icon-button" ref={closeRooms} aria-label="Close rooms" onClick={() => { setMenu(false); openRooms.current?.focus(); }}><X size={19} /></button>
+      </div>
+      <nav className="nav-scroll" id="world-navigation-links">
         <div className="nav-section"><h2>Neighborhood</h2>{rooms.filter(item => item.theme !== 'studio').map(roomButton)}
           <a className="nav-room city-nav" href="/city"><Compass size={17} /><span>City map</span></a>
           <button className="nav-room explore-nav" onClick={() => { setPanel('directory'); setMenu(false); }}><Search size={17} /><span>Explore rooms</span></button>
@@ -282,8 +300,12 @@ function App({ initialRoom }: { initialRoom?: Room }) {
     </aside>
     {menu && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMenu(false)} />}
     <header className="topbar">
-      <div className="crumbs"><button className="mobile-menu icon-button" ref={openRooms} onClick={() => setMenu(true)} aria-label="Open rooms" aria-expanded={menu} aria-controls="world-navigation"><Menu size={22} /></button><Compass size={17} /><span>Neighborhood</span><ChevronRight size={13} /><strong>{room.name}</strong></div>
+      <div className="crumbs">
+        <button className="mobile-menu icon-button" ref={openRooms} onClick={() => setMenu(true)} aria-label="Open rooms" aria-expanded={menu} aria-controls="world-navigation"><Menu size={22} /></button>
+        <Compass size={17} /><span>Neighborhood</span><ChevronRight size={13} /><strong>{room.name}</strong>
+      </div>
       <div className="topbar-actions">
+        <ThemeToggle />
         <button className="icon-button sound-toggle" type="button" aria-label="Room sound" title={sound.enabled ? 'Mute room sound' : 'Enable room sound'} aria-pressed={sound.enabled} onClick={() => void sound.toggle().catch(error => setNotice(error.message))}>
           {sound.enabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
         </button>
@@ -334,6 +356,7 @@ function App({ initialRoom }: { initialRoom?: Room }) {
 }
 
 const userPath = /^\/u\/([^/]+)\/?$/i.exec(location.pathname);
+restoreTheme();
 const replay = new URLSearchParams(location.search).get('replay') === '1';
 let username = userPath?.[1] ?? '';
 try { username = decodeURIComponent(username); } catch { /* Malformed handles reach the empty lot. */ }

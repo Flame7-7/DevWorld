@@ -391,12 +391,19 @@ export function drawAvatar(ctx: CanvasRenderingContext2D, x: number, y: number, 
   const skin = skinColors[avatar.skin];
   const outfit = outfitColors[avatar.outfit];
   const away = direction === 'ne' || direction === 'nw';
-  const hair = avatar.hair === 'cap' ? '#4d5274' : avatar.hair === 'bob' ? '#734d4e' : '#4a3441';
+  const girl = avatar.character === 'girl';
+  const ponytail = avatar.hair === 'ponytail';
+  const hair = avatar.hair === 'cap' ? '#4d5274' : avatar.hair === 'bob' || ponytail ? '#734d4e' : '#4a3441';
   rect(ctx, -8, -2, 16, 3, '#46354f4d'); rect(ctx, -5, -3, 11, 5, '#46354f33');
   rect(ctx, -5, -8 - stride, 4, 7, '#4b3d5a'); rect(ctx, 1, -8 + stride, 4, 7, '#5c4d6b');
   rect(ctx, -6, -2 - stride, 6, 2, '#3a304b'); rect(ctx, 1, -2 + stride, 6, 2, '#3a304b');
   rect(ctx, -6, -17, 12, 11, '#4f3d63'); rect(ctx, -7, -15, 14, 6, outfit);
   rect(ctx, -5, -17, 10, 10, outfit); rect(ctx, -2, -10, 6, 2, '#ffffff41');
+  if (girl) {
+    rect(ctx, -4, -12, 8, 2, '#4f3d63');
+    rect(ctx, -6, -10, 12, 5, outfit); rect(ctx, -7, -6, 14, 2, outfit);
+    rect(ctx, -6, -5, 12, 1, '#fff0dd75');
+  }
   rect(ctx, -7, -10, 2, 3, skin); rect(ctx, 5, -10, 2, 3, skin);
   rect(ctx, -2, -18, 5, 3, skin); rect(ctx, -5, -26, 11, 9, skin);
   rect(ctx, -6, -25, 2, 7, hair); rect(ctx, -4, -29, 9, 4, hair); rect(ctx, -5, -27, 12, 3, hair);
@@ -405,6 +412,11 @@ export function drawAvatar(ctx: CanvasRenderingContext2D, x: number, y: number, 
     rect(ctx, -5, -29, 11, 4, outfit); rect(ctx, 1, -26, 7, 2, outfit);
   }
   if (avatar.hair === 'bob') rect(ctx, -6, -24, 3, 8, hair);
+  if (ponytail) {
+    rect(ctx, -8, -26, 4, 4, hair); rect(ctx, -10, -24, 5, 6, hair);
+    rect(ctx, -11, -20 + Math.sign(stride), 4, 5, hair);
+    rect(ctx, -8, -25, 2, 4, outfit);
+  }
   if (away) rect(ctx, -5, -25, 11, 7, hair);
   else {
     rect(ctx, 0, -23, 1, 2, '#332537'); rect(ctx, 4, -23, 1, 2, '#332537');

@@ -22,7 +22,7 @@ import { openStore } from './store.ts';
 import { QueueFullError, requestQueue } from './queue.ts';
 
 type WorldSocket = Socket<ClientEvents, ServerEvents>;
-type Session = { key: string; room: string; player: Player; lastMove: number; lastChat: number; lastEmote: number; lastImport: number; lastSave: number; pendingImport: boolean;
+type Session = { key: string; room: string; player: Player; lastMove: number; lastChat: number; lastImport: number; lastSave: number; pendingImport: boolean;
   claim?: { roomId: string; code: string; expiresAt: number; checkedAt: number } };
 const missingProjects = 'Your project library changed. Reopen the editor and choose from the current repositories.';
 
@@ -307,7 +307,7 @@ export async function createWorld(options: { dataPath?: string; githubToken?: st
     const initial = typeof requested === 'string' ? findRoom(requested) : undefined;
     const session: Session = {
       key, room: '', player: { id: socket.id, ...spawn, avatar, direction: 'se' },
-      lastMove: 0, lastChat: 0, lastEmote: 0, lastImport: 0, lastSave: 0, pendingImport: false,
+      lastMove: 0, lastChat: 0, lastImport: 0, lastSave: 0, pendingImport: false,
     };
     sessions.set(socket.id, session);
     void socket.join(homeChannel(key));
@@ -371,9 +371,6 @@ export async function createWorld(options: { dataPath?: string; githubToken?: st
     });
 
     function sendEmote(emote: typeof emotes[number]) {
-      const now = Date.now();
-      if (now - session.lastEmote < 1200) return { ok: false, error: 'Wait a moment before reacting again.' } as const;
-      session.lastEmote = now;
       const { id: playerId, avatar: { name } } = session.player;
       io.to(roomChannel(session.room)).emit('room:emote', { roomId: session.room, reaction: { playerId, name, emote } });
       return { ok: true, value: undefined } as const;

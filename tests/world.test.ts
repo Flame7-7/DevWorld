@@ -38,6 +38,9 @@ test('avatar options, names and messages are validated', () => {
   assert.deepEqual(parseAvatar({ ...defaultAvatar, name: '  Ada  ' }), { ...defaultAvatar, name: 'Ada' });
   assert.equal(parseAvatar({ ...defaultAvatar, name: ' ' }), null);
   assert.equal(parseAvatar({ ...defaultAvatar, hair: 'unknown' }), null);
+  assert.equal(parseAvatar({ ...defaultAvatar, character: 'unknown' }), null);
+  const girl = { ...defaultAvatar, character: 'girl', hair: 'ponytail' };
+  assert.deepEqual(parseAvatar(girl), girl);
   assert.equal(cleanText('  hi\nDevWorld  ', 10), 'hi DevWorl');
   assert.equal(cleanText('🌱🌱', 1), '🌱');
 });
@@ -112,7 +115,12 @@ test('two clients share a room, then isolate movement and chat by room and visit
   const wave = event(b, 'room:emote');
   assert.ok((await a.timeout(1000).emitWithAck('player:emote', 'wave')).ok);
   assert.equal((await wave).reaction.playerId, ready.self.id);
-  assert.equal((await a.timeout(1000).emitWithAck('player:emote', 'heart')).ok, false);
+  const heart = event(b, 'room:emote');
+  assert.ok((await a.timeout(1000).emitWithAck('player:emote', 'heart')).ok);
+  assert.equal((await heart).reaction.emote, 'heart');
+  const dance = event(b, 'room:emote');
+  assert.ok((await a.timeout(1000).emitWithAck('chat:send', '/dance')).ok);
+  assert.equal((await dance).reaction.emote, 'dance');
   const laboratory = value<Snapshot>(await b.timeout(1000).emitWithAck('room:join', 'lab'));
   assert.equal(laboratory.players.length, 1);
   assert.deepEqual(laboratory.messages, []);

@@ -7,12 +7,14 @@ export type Point = { x: number; y: number };
 export type Direction = 'nw' | 'ne' | 'sw' | 'se';
 export const outfits = ['lilac', 'mint', 'peach', 'blue', 'rose', 'gold'] as const;
 export const skins = ['light', 'tan', 'brown', 'deep'] as const;
-export const hairstyles = ['crop', 'bob', 'cap'] as const;
+export const hairstyles = ['crop', 'bob', 'cap', 'ponytail'] as const;
+export const characters = ['classic', 'girl'] as const;
 export type Avatar = {
   name: string;
   outfit: typeof outfits[number];
   skin: typeof skins[number];
   hair: typeof hairstyles[number];
+  character?: typeof characters[number];
 };
 export const defaultAvatar: Avatar = { name: 'Guest', outfit: 'lilac', skin: 'tan', hair: 'crop' };
 export const outfitColors: Record<Avatar['outfit'], string> = {
@@ -166,6 +168,8 @@ export function parseAvatar(value: unknown): Avatar | null {
   const name = cleanText(candidate.name, 24);
   if (!name || !candidate.outfit || !outfits.includes(candidate.outfit) ||
       !candidate.skin || !skins.includes(candidate.skin) || !candidate.hair || !hairstyles.includes(candidate.hair)) return null;
-  return { name, outfit: candidate.outfit, skin: candidate.skin, hair: candidate.hair };
+  if (candidate.character !== undefined && !characters.includes(candidate.character)) return null;
+  return { name, outfit: candidate.outfit, skin: candidate.skin, hair: candidate.hair,
+    ...(candidate.character === undefined ? {} : { character: candidate.character }) };
 }
 

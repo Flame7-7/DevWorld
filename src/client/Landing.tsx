@@ -4,6 +4,7 @@ import { defaultAvatar, githubLogin, githubRoomPath, type Avatar, type Direction
 import { artHeight, artWidth, drawAvatar, drawRoomBase, drawRoomObjects, project } from './art.ts';
 import { track } from './analytics.ts';
 import { LandingBackdrop } from './LandingBackdrop.tsx';
+import { ThemeToggle } from './preferences.tsx';
 
 const route = [[3, 4], [7, 4], [7, 6], [3, 6]];
 const costumes: Avatar['outfit'][] = ['mint', 'peach', 'lilac'];
@@ -74,7 +75,7 @@ function Entrance({ username = '', error = '', loading = false, children }: { us
   }
   return <div className="entrance">
     {!error && !loading && <LandingBackdrop />}
-    <header className="entrance-header"><a className="entrance-brand" href="/">DEV<span>WORLD</span></a><div className="entrance-links"><a className="commons-entry" href="/city"><Compass size={17} /> City map</a><a className="commons-entry" href="/room/commons"><DoorOpen size={17} /> The Commons</a></div></header>
+    <header className="entrance-header"><a className="entrance-brand" href="/">DEV<span>WORLD</span></a><div className="entrance-links"><a className="commons-entry" href="/city"><Compass size={17} /> City map</a><a className="commons-entry" href="/room/commons"><DoorOpen size={17} /> The Commons</a><ThemeToggle /></div></header>
     <main className="entrance-body">
       <div className="entrance-copy">
         <h1>{error ? 'Empty lot' : loading ? 'Building your room…' : <>Your GitHub.<br /><em>Your room.</em></>}</h1>

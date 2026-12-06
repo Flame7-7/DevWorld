@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Footprints, Hand, Heart, MousePointer2, PartyPopper } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Footprints, Hand, Heart, Maximize, Minimize, Minus, MousePointer2, PartyPopper, Plus } from 'lucide-react';
 import { emoteLabels, emotes, githubRoomPath, projectTiles, roomAppearance, type Avatar, type Emote, type Player, type Point, type Reply, type Room, type StudioStyle } from '../shared/world.ts';
 import { artHeight, artWidth, drawAvatar, drawMotes, drawNeighborDoors, drawRoomBase, drawRoomObjects, neighborDoorPosition, project, projectHotspot, projectIcon, projectColors } from './art.ts';
 import type { NeighborDoor } from '../shared/city.ts';
@@ -7,6 +7,7 @@ import type { Bubble, Delivery } from './useWorld.ts';
 import { canSeeBubble, ghostPose, ghostRoutes } from '../shared/ghosts.ts';
 import { localLight, movementBlend, roomLights } from '../shared/daylight.ts';
 import { floorplanNames } from '../shared/floorplans.ts';
+import { useRoomViewport } from './useRoomViewport.ts';
 
 const directions: Record<string, Point> = {
   w: { x: 0, y: -1 }, arrowup: { x: 0, y: -1 },
@@ -89,6 +90,7 @@ type GameProps = {
 };
 
 export function Game({ room, players, selfId, bubbles, reactionNotice, enabled, onMove, onOpen, onEmote, canvas, burst, delivery, onTrophy, onUnlock }: GameProps) {
+  const view = useRoomViewport();
   const [selected, setSelected] = useState<number | null>(null);
   const [reaction, setReaction] = useState('');
   const [arrival, setArrival] = useState('');
@@ -340,8 +342,10 @@ export function Game({ room, players, selfId, bubbles, reactionNotice, enabled, 
     { key: 's', label: 'Move down', icon: ChevronDown }, { key: 'd', label: 'Move right', icon: ChevronRight },
   ];
 
-  return <section className="game" aria-label="Room map" aria-describedby="game-controls">
-    <div className={`game-stage theme-${appearance} light-${light}${room.builtAt ? ' github-stage' : ''}`} tabIndex={0} aria-label="Game area">
+  const fullscreenLabel = view.fullscreen ? 'Exit room fullscreen' : 'Enter room fullscreen';
+  const zoomPercent = Math.round(view.zoom * 100);
+  return <section ref={view.roomView} className={`game${view.fullscreen === 'expanded' ? ' game-expanded' : ''}`} aria-label="Room map" aria-describedby="game-controls">
+    <div ref={view.stage} className={`game-stage theme-${appearance} light-${light}${room.builtAt ? ' github-stage' : ''}`} tabIndex={0} aria-label="Game area">
       <div className="stage-label"><span className="stage-tiles" aria-hidden="true" /> {room.builtAt ? 'GITHUB ROOM' : room.theme === 'studio' ? 'PERSONAL STUDIO' : 'PUBLIC ROOM'}</div>
       <div className="reaction-tools" role="group" aria-label="Room reactions">{emotes.filter(emote => emote !== 'dance').map(emote => {
         const Icon = reactionIcons[emote];
@@ -353,26 +357,31 @@ export function Game({ room, players, selfId, bubbles, reactionNotice, enabled, 
       })}</div>
       <div aria-live="polite" aria-atomic="true" className={reaction ? 'reaction-toast' : 'reaction-toast reaction-toast-empty'}>{reaction}</div>
       {arrival && <div className="delivery-callout" role="status">{arrival}</div>}
-      <div className="canvas-frame camera-entry" key={room.id}>
-        <canvas className="room-canvas" width={artWidth} height={artHeight} ref={canvas} aria-hidden="true" />
-        {trophyPosition && <button type="button" className="hotspot" aria-label="Inspect trophy shelf" title="Trophy shelf"
-          style={{ left: `${trophyPosition[0] / artWidth * 100}%`, top: `${trophyPosition[1] / artHeight * 100}%` }} onClick={onTrophy} />}
-        {doors.map((door, index) => {
-          const [x, y] = neighborDoorPosition(index);
-          const style = { left: `${x / artWidth * 100}%`, top: `${y / artHeight * 100}%` };
-          if (door.locked) return <button type="button" className="hotspot neighbor-door" key={door.id} style={style}
-            aria-label={`Unlock @${door.login}’s room`} title={`Locked · @${door.login}`} disabled={!enabled || doorNotice?.pending}
-            onClick={() => void openDoor(door)} />;
-          return <a className="hotspot neighbor-door" key={door.id} href={githubRoomPath(door.login)}
-            aria-label={`Visit @${door.login} (${door.relationship})`} title={`${door.relationship} · @${door.login}`}
-            style={style} />;
-        })}
-        {room.projects.map((item, index) => {
-          const [x, y] = projectHotspot(projectTiles[index]);
-          return <button type="button" className="hotspot" key={item.url} style={{ left: `${x / artWidth * 100}%`, top: `${y / artHeight * 100}%` }}
-            aria-label={`Inspect ${item.name} in the room`} title={item.name} onClick={() => onOpen(index)}
-            onMouseEnter={() => setSelected(index)} onMouseLeave={() => setSelected(null)} onFocus={() => setSelected(index)} onBlur={() => setSelected(null)} />;
-        })}
+      <div className="room-viewport" ref={view.viewport} data-zoomed={view.zoom > 1}
+        onPointerDown={view.startPan} onPointerMove={view.movePan} onLostPointerCapture={view.stopPan}>
+        <div className="room-camera" style={{ '--room-zoom': view.zoom, transform: `translate(${view.offset.x}px, ${view.offset.y}px)` } as CSSProperties}>
+          <div className="canvas-frame camera-entry" key={room.id}>
+            <canvas className="room-canvas" width={artWidth} height={artHeight} ref={canvas} aria-hidden="true" />
+            {trophyPosition && <button type="button" className="hotspot" aria-label="Inspect trophy shelf" title="Trophy shelf"
+              style={{ left: `${trophyPosition[0] / artWidth * 100}%`, top: `${trophyPosition[1] / artHeight * 100}%` }} onClick={onTrophy} />}
+            {doors.map((door, index) => {
+              const [x, y] = neighborDoorPosition(index);
+              const style = { left: `${x / artWidth * 100}%`, top: `${y / artHeight * 100}%` };
+              if (door.locked) return <button type="button" className="hotspot neighbor-door" key={door.id} style={style}
+                aria-label={`Unlock @${door.login}’s room`} title={`Locked · @${door.login}`} disabled={!enabled || doorNotice?.pending}
+                onClick={() => void openDoor(door)} />;
+              return <a className="hotspot neighbor-door" key={door.id} href={githubRoomPath(door.login)}
+                aria-label={`Visit @${door.login} (${door.relationship})`} title={`${door.relationship} · @${door.login}`}
+                style={style} />;
+            })}
+            {room.projects.map((item, index) => {
+              const [x, y] = projectHotspot(projectTiles[index]);
+              return <button type="button" className="hotspot" key={item.url} style={{ left: `${x / artWidth * 100}%`, top: `${y / artHeight * 100}%` }}
+                aria-label={`Inspect ${item.name} in the room`} title={item.name} onClick={() => onOpen(index)}
+                onMouseEnter={() => setSelected(index)} onMouseLeave={() => setSelected(null)} onFocus={() => setSelected(index)} onBlur={() => setSelected(null)} />;
+            })}
+          </div>
+        </div>
       </div>
       <div className="coordinates" aria-label={self ? `Position ${self.x}, ${self.y}` : 'Position unavailable'}>{self ? `${String(self.x).padStart(2, '0')}, ${String(self.y).padStart(2, '0')}` : '–, –'}</div>
       <span className="light-clock" aria-label={`Local room lighting: ${roomLights[light].label}`}>{roomLights[light].label}</span>
@@ -389,6 +398,13 @@ export function Game({ room, players, selfId, bubbles, reactionNotice, enabled, 
       <div className="keyboard-controls"><span className="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span className="control-copy">or arrow keys to move</span></div>
       <div className="touch-controls" aria-label="Movement controls">{touchDirections.map(({ key, label, icon: Icon }) => <button type="button" key={key} aria-label={label} onClick={() => step(directions[key])}><Icon size={17} /></button>)}</div>
       <span className="control-copy inspect-control"><MousePointer2 size={14} /> Click a project to inspect <span className="near-control">or press <kbd>E</kbd> nearby</span></span>
+      <div className="room-view-tools" role="group" aria-label="Room view">
+        <button type="button" aria-label="Zoom out of room" title="Zoom out" disabled={!view.canZoomOut} onClick={event => view.changeZoom(-1, event.detail > 0)}><Minus size={15} /></button>
+        <button type="button" className="room-zoom" aria-label={`Reset room zoom, currently ${zoomPercent}%`} title="Reset room zoom and position"
+          onClick={event => view.changeZoom(0, event.detail > 0)}>{zoomPercent}%</button>
+        <button type="button" aria-label="Zoom in on room" title="Zoom in" disabled={!view.canZoomIn} onClick={event => view.changeZoom(1, event.detail > 0)}><Plus size={15} /></button>
+        <button type="button" aria-label={fullscreenLabel} title={fullscreenLabel} onClick={() => void view.toggleFullscreen()}>{view.fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}</button>
+      </div>
     </div>
     {room.metrics && <div className="room-inscription">
       {room.layout?.plan && <span>{floorplanNames[room.layout.plan]}</span>}

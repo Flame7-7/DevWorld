@@ -5,6 +5,7 @@ import { githubRoomPath, roomAppearance, type Room } from '../shared/world.ts';
 import { artHeight, artWidth, drawRoomBase, drawRoomObjects } from './art.ts';
 import { recordRoom } from './exports.ts';
 import { track } from './analytics.ts';
+import { ThemeToggle } from './preferences.tsx';
 
 const newCanvas = () => Object.assign(document.createElement('canvas'), { width: artWidth, height: artHeight });
 
@@ -101,7 +102,7 @@ export function ReplayRoom({ room }: { room: Room }) {
   return <main className="replay-shell">
     <header className="replay-header">
       <a className="entrance-brand" href="/">DEV<span>WORLD</span></a>
-      <a className="commons-entry" href={roomPath}><ArrowLeft size={17} /> Back to room</a>
+      <div className="entrance-links"><a className="commons-entry" href={roomPath}><ArrowLeft size={17} /> Back to room</a><ThemeToggle /></div>
     </header>
     <section className="replay-room" aria-labelledby="replay-title">
       <div className="replay-heading"><h1 id="replay-title">Room through the years</h1><p>@{room.profile?.login ?? room.id.slice('github-'.length)}</p></div>
